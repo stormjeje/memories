@@ -983,6 +983,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5C6 16.5 3 13 3 9.2 3 6.6 5 4.5 7.5 4.5c1.7 0 3.4.9 4.5 2.6 1.1-1.7 2.8-2.6 4.5-2.6 2.5 0 4.5 2.1 4.5 4.7 0 3.8-3 7.3-9 11.3z"/></svg>
           <span>Recuerdos</span>
         </button>
+        <button type="button" class="item" id="btnResumen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+          <span>Resumen</span>
+        </button>
       </nav>
 
       <div class="lateral-pie">
@@ -1512,7 +1516,7 @@
     const agMensaje = $("agMensaje"), agGuardar = $("agGuardar");
     const dlgVinculo = $("dlgVinculo");
     const dlgVer = $("dlgVer"), verMedio = $("verMedio"), verBorrar = $("verBorrar");
-    const items = document.querySelectorAll(".item");
+    const items = document.querySelectorAll(".item[data-seccion]");
 
     let seccion = "videos";
     let datos = [];            // todo lo guardado (todas las secciones)
