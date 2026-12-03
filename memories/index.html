@@ -864,6 +864,11 @@
     #dlgVinculo .btn { margin-top: 0; }
     #dlgNombre .btn { margin-top: 0; }
     #vinRenombrar { margin-bottom: 10px; }
+    /* Resumen */
+    .en-resumen :is(.btn-agregar, .barra, .resumen, .rejilla) { display: none !important; }
+    .universo { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; isolation: isolate; }
+    .universo img { position: absolute; left: 0; top: 0; width: clamp(58px, 11vmin, 96px); aspect-ratio: 1; object-fit: cover; opacity: 0;
+      border-radius: 12px; border: 2px solid rgba(255, 220, 235, 0.85); box-shadow: 0 0 18px rgba(255, 70, 130, 0.6); will-change: transform, opacity; }
     .sonido { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
     #btnSonido { width: 48px; flex: none; margin: 0; padding: 8px 0; font-size: 1.15rem; }
     #volumen { flex: 1; min-width: 0; height: 32px; accent-color: var(--rosa); cursor: pointer; background: none; border: 0; box-shadow: none; padding: 0; }
@@ -991,7 +996,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5C6 16.5 3 13 3 9.2 3 6.6 5 4.5 7.5 4.5c1.7 0 3.4.9 4.5 2.6 1.1-1.7 2.8-2.6 4.5-2.6 2.5 0 4.5 2.1 4.5 4.7 0 3.8-3 7.3-9 11.3z"/></svg>
           <span>Recuerdos</span>
         </button>
-        <button type="button" class="item" id="btnResumen">
+        <button type="button" class="item" data-seccion="resumen">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
           <span>Resumen</span>
         </button>
@@ -1539,7 +1544,8 @@
         tipo: "recuerdo", etiqueta: "Nuestros", titulo: "Recuerdos", uno: "recuerdo", varios: "recuerdos", nuevo: "Agregar recuerdo",
         archivo: "opt", accept: "image/*", multiple: false, archivoLabel: "Foto (opcional)", textoLabel: "Cuéntalo",
         vacio: "Aún no hay recuerdos. Guarda el primero."
-      }
+      },
+      resumen: { etiqueta: "Nuestro", titulo: "Resumen", varios: "", nuevo: "" }   // solo muestra, no se agrega nada
     };
 
     const $ = (id) => document.getElementById(id);
@@ -1631,6 +1637,86 @@
       render();
     }
 
+    // ---------- Resumen: las fotos salen del universo y giran sin parar ----------
+    const universo = { capa: null, clave: null, cuadro: 0, turno: 0 };
+
+    function cerrarUniverso() {
+      universo.turno++;
+      cancelAnimationFrame(universo.cuadro);
+      if (universo.capa) universo.capa.remove();
+      universo.capa = null;
+      universo.clave = null;
+    }
+
+    async function pintarUniverso() {
+      if (cargando) { cerrarUniverso(); vacio.textContent = "Cargando..."; vacio.classList.remove("oculto"); return; }
+      // Solo fotos guardadas en Fotos, Cartas y Recuerdos
+      const conFotos = datos.filter((i) => ["foto", "carta", "recuerdo"].includes(i.tipo));
+      const rutas = conFotos.flatMap(rutasDe);
+      vacio.textContent = "Aún no hay fotos para mostrar. Aparecerán aquí las de Fotos, Cartas y Recuerdos.";
+      vacio.classList.toggle("oculto", rutas.length > 0);
+      const clave = rutas.join("|");
+      if (clave === universo.clave) return;
+      cerrarUniverso();
+      universo.clave = clave;
+      if (!rutas.length) return;
+      const turno = universo.turno;
+      rutas.sort(() => Math.random() - 0.5);
+      try { await asegurarUrls(conFotos); }
+      catch (err) { universo.clave = null; setAviso(traducirErrorDB(err)); return; }
+      if (turno !== universo.turno) return;
+
+      const capa = document.createElement("div");
+      capa.className = "universo";
+      capa.setAttribute("aria-hidden", "true");
+      document.body.append(capa);
+      universo.capa = capa;
+
+      const cola = rutas.filter((p) => urls.has(p));
+      const cuantas = Math.min(cola.length, window.innerWidth < 700 ? 12 : 22);
+      let siguiente = 0;
+      const poner = (img) => { img.src = urls.get(cola[siguiente++ % cola.length]).url; };
+      const fotos = Array.from({ length: cuantas }, (_, n) => {
+        const img = document.createElement("img");
+        img.alt = "";
+        img.addEventListener("error", () => { img.style.visibility = "hidden"; });
+        img.addEventListener("load", () => { img.style.visibility = ""; });
+        poner(img);
+        capa.append(img);
+        return { img, n, vuelta: 0 };
+      });
+
+      const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const inicio = performance.now();
+      const DURA = 32;                       // segundos que tarda cada foto en ir del centro al borde
+      const cos = Math.cos(-0.35), sen = Math.sin(-0.35);   // misma inclinación que la galaxia
+
+      function cuadro(ahora) {
+        const t = quieto ? 0 : (ahora - inicio) / 1000;
+        const W = window.innerWidth, H = window.innerHeight;
+        const orilla = W > 900 ? lateral.offsetWidth : 0;
+        const ancho = (W - orilla) / 2, cx = orilla + ancho;
+        const entrada = quieto ? 1 : 1 - Math.pow(1 - Math.min(1, t / 3), 3);
+        for (const f of fotos) {
+          const avance = t / DURA + ((f.n * 0.618034 + 0.12) % 1);   // distancias repartidas
+          const p = avance % 1;
+          // al terminar una vuelta vuelve a nacer en el centro con la siguiente foto
+          if (Math.floor(avance) !== f.vuelta) { f.vuelta = Math.floor(avance); if (cola.length > cuantas) poner(f.img); }
+          const ang = (f.n / cuantas) * Math.PI * 2 + t * 0.28;          // repartidas alrededor y girando
+          const radio = (0.14 + 0.86 * p) * entrada;
+          const x = Math.cos(ang) * radio * Math.min(ancho * 0.95, 620);
+          const y = Math.sin(ang) * radio * Math.min(H * 0.4, 360);
+          const cerca = (Math.sin(ang) + 1) / 2;                  // las de adelante se ven más grandes
+          const tam = (0.35 + 0.45 * p + 0.3 * cerca) * (0.3 + 0.7 * entrada);
+          f.img.style.transform = "translate(" + (cx + x * cos - y * sen) + "px," + (H / 2 + x * sen + y * cos) + "px) translate(-50%,-50%) rotate(" + (Math.sin(ang) * 9) + "deg) scale(" + tam + ")";
+          f.img.style.opacity = Math.min(1, p / 0.1, (1 - p) / 0.12) * (0.65 + 0.35 * cerca);
+          f.img.style.zIndex = Math.round(cerca * 100);
+        }
+        if (!quieto) universo.cuadro = requestAnimationFrame(cuadro);
+      }
+      universo.cuadro = requestAnimationFrame(cuadro);
+    }
+
     // ---------- Datos ----------
     async function cargarDatos() {
       cargando = true;
@@ -1711,6 +1797,10 @@
     }
 
     function render() {
+      const enResumen = seccion === "resumen";
+      contenido.classList.toggle("en-resumen", enResumen);
+      if (enResumen) { tokenPintado++; rejilla.replaceChildren(); pintarUniverso(); return; }
+      cerrarUniverso();
       const cfg = SECCIONES[seccion];
       const todos = datos.filter(i => i.tipo === cfg.tipo);
       const lista = filtrar(todos);
