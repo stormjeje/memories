@@ -844,6 +844,7 @@
         });
       }
 
+      const EDAD = 400;   // segundos ya "vividos": el universo aparece formado desde el inicio
       let ultimaFugaz = 0;
       const t0 = performance.now();
 
@@ -877,7 +878,7 @@
 
         ctx.globalCompositeOperation = "lighter";
         for (const p of particulas) {
-          const a = p.ang + t * p.vel * 1000 * (reducir ? 0 : 1);
+          const a = p.ang + ((reducir ? 0 : t) + EDAD) * p.vel * 1000;
           const r = p.radio * escala;
           const x = Math.cos(a) * r;
           const y = Math.sin(a) * r * inclinacion;
