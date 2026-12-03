@@ -867,8 +867,17 @@
     /* Resumen */
     .en-resumen :is(.btn-agregar, .barra, .resumen, .rejilla) { display: none !important; }
     .universo { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; isolation: isolate; }
-    .universo img { position: absolute; left: 0; top: 0; width: clamp(58px, 11vmin, 96px); aspect-ratio: 1; object-fit: cover; opacity: 0;
-      border-radius: 12px; border: 2px solid rgba(255, 220, 235, 0.85); box-shadow: 0 0 18px rgba(255, 70, 130, 0.6); will-change: transform, opacity; }
+    .universo .corazon-foto { position: absolute; left: 0; top: 0; width: clamp(50px, 9.5vmin, 82px); aspect-ratio: 1; padding: 0; border: 0; background: none; opacity: 0;
+      cursor: pointer; pointer-events: auto; filter: drop-shadow(0 0 2px #ffdceb) drop-shadow(0 0 9px rgba(255, 70, 130, 0.8)); will-change: transform, opacity; }
+    .universo img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none;
+      -webkit-mask: var(--corazon) center / contain no-repeat; mask: var(--corazon) center / contain no-repeat; }
+    .universo { --corazon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 3 96 87'%3E%3Cpath d='M50 88C22 66 4 48 4 28C4 14 15 5 28 5C38 5 46 10 50 18C54 10 62 5 72 5C85 5 96 14 96 28C96 48 78 66 50 88Z'/%3E%3C/svg%3E"); }
+    /* en Resumen los toques en la zona libre llegan a los corazones */
+    body.viendo-resumen .app { pointer-events: none; }
+    body.viendo-resumen :is(.lateral, .menu-movil) { pointer-events: auto; }
+    #dlgFoto { text-align: center; }
+    #fotoGrande { display: block; width: 100%; max-height: 55vh; object-fit: contain; border-radius: 14px; margin-bottom: 14px; }
+    #dlgFoto .ver-fecha { margin-bottom: 14px; }
     .sonido { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
     #btnSonido { width: 48px; flex: none; margin: 0; padding: 8px 0; font-size: 1.15rem; }
     #volumen { flex: 1; min-width: 0; height: 32px; accent-color: var(--rosa); cursor: pointer; background: none; border: 0; box-shadow: none; padding: 0; }
@@ -1152,6 +1161,14 @@
   </dialog>
   <div id="musCaja" class="oculto"></div>
 
+  <!-- ===== Foto del resumen ===== -->
+  <dialog class="dialogo" id="dlgFoto" aria-labelledby="fotoNombre">
+    <img id="fotoGrande" alt="">
+    <h3 class="titulo-dialogo" id="fotoNombre"></h3>
+    <p class="ver-fecha" id="fotoFecha"></p>
+    <div class="acciones"><button type="button" class="btn secundario" id="fotoCerrar">Cerrar</button></div>
+  </dialog>
+
   <!-- ===== Nombre del vínculo ===== -->
   <dialog class="dialogo" id="dlgNombre" aria-labelledby="nomTitulo">
     <form id="formNombre" novalidate>
@@ -1386,6 +1403,7 @@
         });
       }
 
+      const EDAD = 400;   // segundos ya "vividos": el universo aparece formado desde el inicio
       let ultimaFugaz = 0;
       const t0 = performance.now();
 
@@ -1419,7 +1437,7 @@
 
         ctx.globalCompositeOperation = "lighter";
         for (const p of particulas) {
-          const a = p.ang + t * p.vel * 1000 * (reducir ? 0 : 1);
+          const a = p.ang + ((reducir ? 0 : t) + EDAD) * p.vel * 1000;
           const r = p.radio * escala;
           const x = Math.cos(a) * r;
           const y = Math.sin(a) * r * inclinacion;
@@ -1646,6 +1664,7 @@
       if (universo.capa) universo.capa.remove();
       universo.capa = null;
       universo.clave = null;
+      document.body.classList.remove("viendo-resumen");
     }
 
     async function pintarUniverso() {
@@ -1668,27 +1687,37 @@
 
       const capa = document.createElement("div");
       capa.className = "universo";
-      capa.setAttribute("aria-hidden", "true");
       document.body.append(capa);
+      document.body.classList.add("viendo-resumen");
       universo.capa = capa;
 
       const cola = rutas.filter((p) => urls.has(p));
       const cuantas = Math.min(cola.length, window.innerWidth < 700 ? 12 : 22);
       let siguiente = 0;
-      const poner = (img) => { img.src = urls.get(cola[siguiente++ % cola.length]).url; };
+      const duenoDe = new Map(conFotos.flatMap((i) => rutasDe(i).map((p) => [p, i])));
+      const poner = (img) => {
+        const ruta = cola[siguiente++ % cola.length], item = duenoDe.get(ruta);
+        img.src = urls.get(ruta).url;
+        img.alt = item.nombre;
+        img.item = item;
+      };
       const fotos = Array.from({ length: cuantas }, (_, n) => {
         const img = document.createElement("img");
-        img.alt = "";
-        img.addEventListener("error", () => { img.style.visibility = "hidden"; });
-        img.addEventListener("load", () => { img.style.visibility = ""; });
+        const boton = document.createElement("button");
+        boton.type = "button";
+        boton.className = "corazon-foto";
+        img.addEventListener("error", () => { boton.style.visibility = "hidden"; });
+        img.addEventListener("load", () => { boton.style.visibility = ""; });
+        boton.addEventListener("click", () => abrirFoto(img));
         poner(img);
-        capa.append(img);
-        return { img, n, vuelta: 0 };
+        boton.append(img);
+        capa.append(boton);
+        return { img, boton, n, vuelta: 0 };
       });
 
       const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const inicio = performance.now();
-      const DURA = 32;                       // segundos que tarda cada foto en ir del centro al borde
+      const DURA = 60;                       // segundos que tarda cada foto en ir del centro al borde
       const cos = Math.cos(-0.35), sen = Math.sin(-0.35);   // misma inclinación que la galaxia
 
       function cuadro(ahora) {
@@ -1702,20 +1731,31 @@
           const p = avance % 1;
           // al terminar una vuelta vuelve a nacer en el centro con la siguiente foto
           if (Math.floor(avance) !== f.vuelta) { f.vuelta = Math.floor(avance); if (cola.length > cuantas) poner(f.img); }
-          const ang = (f.n / cuantas) * Math.PI * 2 + t * 0.28;          // repartidas alrededor y girando
+          const ang = (f.n / cuantas) * Math.PI * 2 + t * 0.13;          // repartidas alrededor y girando
           const radio = (0.14 + 0.86 * p) * entrada;
           const x = Math.cos(ang) * radio * Math.min(ancho * 0.95, 620);
           const y = Math.sin(ang) * radio * Math.min(H * 0.4, 360);
           const cerca = (Math.sin(ang) + 1) / 2;                  // las de adelante se ven más grandes
           const tam = (0.35 + 0.45 * p + 0.3 * cerca) * (0.3 + 0.7 * entrada);
-          f.img.style.transform = "translate(" + (cx + x * cos - y * sen) + "px," + (H / 2 + x * sen + y * cos) + "px) translate(-50%,-50%) rotate(" + (Math.sin(ang) * 9) + "deg) scale(" + tam + ")";
-          f.img.style.opacity = Math.min(1, p / 0.1, (1 - p) / 0.12) * (0.65 + 0.35 * cerca);
-          f.img.style.zIndex = Math.round(cerca * 100);
+          f.boton.style.transform = "translate(" + (cx + x * cos - y * sen) + "px," + (H / 2 + x * sen + y * cos) + "px) translate(-50%,-50%) rotate(" + (Math.sin(ang) * 9) + "deg) scale(" + tam + ")";
+          f.boton.style.opacity = Math.min(1, p / 0.1, (1 - p) / 0.12) * (0.65 + 0.35 * cerca);
+          f.boton.style.zIndex = Math.round(cerca * 100);
+          f.boton.style.pointerEvents = p > 0.04 && p < 0.96 ? "auto" : "none";   // las casi invisibles no se tocan
         }
         if (!quieto) universo.cuadro = requestAnimationFrame(cuadro);
       }
       universo.cuadro = requestAnimationFrame(cuadro);
     }
+
+    function abrirFoto(img) {
+      $("fotoGrande").src = img.src;
+      $("fotoGrande").alt = img.item.nombre;
+      $("fotoNombre").textContent = img.item.nombre;
+      $("fotoFecha").textContent = fechaLarga(img.item.fecha);
+      $("dlgFoto").showModal();
+    }
+    $("fotoCerrar").addEventListener("click", () => $("dlgFoto").close());
+    $("dlgFoto").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
     // ---------- Datos ----------
     async function cargarDatos() {
