@@ -864,6 +864,10 @@
     #dlgVinculo .btn { margin-top: 0; }
     #dlgNombre .btn { margin-top: 0; }
     #vinRenombrar { margin-bottom: 10px; }
+    .sonido { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+    #btnSonido { width: 48px; flex: none; margin: 0; padding: 8px 0; font-size: 1.15rem; }
+    #volumen { flex: 1; min-width: 0; height: 32px; accent-color: var(--rosa); cursor: pointer; background: none; border: 0; box-shadow: none; padding: 0; }
+    #volumen:focus-visible { outline: 2px solid var(--rosa); outline-offset: 2px; border-radius: 8px; }
     #dlgMusica .ayuda { color: var(--suave); line-height: 1.45; margin: 0 0 16px; }
     /* Reproductor de YouTube / Spotify */
     #musCaja { position: fixed; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 5; width: 220px; border-radius: 12px; overflow: hidden; }
@@ -999,7 +1003,10 @@
           <span class="usuario-nombre" id="correoUsuario"></span>
         </div>
         <button type="button" class="btn secundario btn-salir" id="btnMusica">Música</button>
-        <button type="button" class="btn secundario btn-salir oculto" id="btnSonido" aria-pressed="false">Activar música</button>
+        <div class="sonido oculto" id="sonido">
+          <button type="button" class="btn secundario" id="btnSonido" aria-pressed="false" aria-label="Activar música" title="Activar música">🔇</button>
+          <input type="range" id="volumen" min="0" max="100" step="5" value="70" aria-label="Volumen">
+        </div>
         <button type="button" class="btn secundario btn-salir" id="btnVinculo">Mi código y vínculo</button>
         <a href="logout.html" class="btn secundario btn-salir">Cerrar sesión</a>
       </div>
@@ -2090,9 +2097,30 @@
 
     function pintarSonido(sonando) {
       mus.sonando = sonando;
-      btnSonido.textContent = sonando ? "🔊 Silenciar música" : "🔇 Activar música";
+      btnSonido.textContent = sonando ? "🔊" : "🔇";
+      btnSonido.title = sonando ? "Silenciar música" : "Activar música";
+      btnSonido.setAttribute("aria-label", btnSonido.title);
       btnSonido.setAttribute("aria-pressed", String(sonando));
     }
+
+    function avisoSonido(texto) {
+      btnSonido.textContent = "⚠️"; btnSonido.title = texto; btnSonido.setAttribute("aria-label", texto);
+    }
+
+    // ----- Volumen (se recuerda en este dispositivo) -----
+    const volumen = $("volumen");
+    try { const g = localStorage.getItem("volumenMusica"); if (g !== null) volumen.value = g; } catch (e) {}
+    function ordenYoutube(func, args = []) {
+      if (mus.marco) mus.marco.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "https://www.youtube.com");
+    }
+    function aplicarVolumen() {
+      if (mus.audio) mus.audio.volume = volumen.value / 100;
+      ordenYoutube("setVolume", [Number(volumen.value)]);
+    }
+    volumen.addEventListener("input", () => {
+      aplicarVolumen();
+      try { localStorage.setItem("volumenMusica", volumen.value); } catch (e) {}
+    });
 
     function quitarMusica() {
       mus.turno++;
@@ -2110,9 +2138,10 @@
       const { data, error } = await db.storage.from(BUCKET).createSignedUrls([ruta], 86400);
       const url = !error && data && data[0] && data[0].signedUrl;
       if (turno !== mus.turno) return;
-      if (!url) { mus.clave = ""; btnSonido.textContent = "No se pudo cargar la música"; return; }
+      if (!url) { mus.clave = ""; avisoSonido("No se pudo cargar la música"); return; }
       mus.audio = new Audio(url);
       mus.audio.loop = true;
+      aplicarVolumen();
       mus.audio.play().then(() => pintarSonido(true)).catch(() => pintarSonido(false));  // el navegador puede exigir un toque
     }
 
@@ -2124,6 +2153,7 @@
       f.referrerPolicy = "strict-origin-when-cross-origin";
       f.src = "https://www.youtube.com/embed/" + mus.valor + "?autoplay=1&loop=1&playsinline=1&enablejsapi=1&playlist=" + mus.valor;
       mus.marco = f;
+      f.addEventListener("load", () => [500, 1500, 3000].forEach((ms) => setTimeout(aplicarVolumen, ms)));
       musCaja.replaceChildren(f);
       musCaja.classList.remove("oculto");
       pintarSonido(true);
@@ -2155,7 +2185,7 @@
           c.addListener("ready", () => c.play());
           c.addListener("playback_update", (e) => pintarSonido(!e.data.isPaused));
         });
-      } catch (e) { musCaja.classList.add("oculto"); btnSonido.textContent = "No se pudo cargar Spotify"; }
+      } catch (e) { musCaja.classList.add("oculto"); avisoSonido("No se pudo cargar Spotify"); }
     }
 
     btnSonido.addEventListener("click", () => {
@@ -2165,8 +2195,7 @@
         else mus.audio.play().then(() => pintarSonido(true)).catch(() => pintarSonido(false));
       } else if (mus.tipo === "youtube") {
         if (!mus.marco) return abrirYoutube();
-        const orden = (func) => mus.marco.contentWindow.postMessage(JSON.stringify({ event: "command", func, args: [] }), "https://www.youtube.com");
-        if (mus.sonando) orden("mute"); else { orden("unMute"); orden("playVideo"); }
+        if (mus.sonando) ordenYoutube("mute"); else { ordenYoutube("unMute"); ordenYoutube("playVideo"); aplicarVolumen(); }
         pintarSonido(!mus.sonando);
       } else if (mus.tipo === "spotify") {
         if (!mus.spotify) return abrirSpotify();
@@ -2180,7 +2209,8 @@
       // "Música" solo aparece si aún no eligieron o si ya pasaron los 3 meses
       $("btnMusica").classList.toggle("oculto", !!data && !data.puede_cambiar);
       $("btnMusica").textContent = data ? "Cambiar música" : "Música";
-      btnSonido.classList.toggle("oculto", !data);
+      $("sonido").classList.toggle("oculto", !data);
+      volumen.classList.toggle("oculto", !!data && data.tipo === "spotify");   // Spotify no permite cambiar el volumen
       if (!data) return quitarMusica();
       const clave = data.tipo + ":" + data.valor;
       if (clave === mus.clave) return;
