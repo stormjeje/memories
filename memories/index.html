@@ -863,9 +863,8 @@
     .vin-estado { color: #86efac; margin: 0 0 12px; line-height: 1.4; }
     #dlgVinculo .btn { margin-top: 0; }
     #dlgNombre .btn { margin-top: 0; }
+    #vinRenombrar { margin-bottom: 10px; }
     #dlgNombre .ayuda { color: var(--suave); line-height: 1.45; margin: 0 0 16px; }
-    .nombre-opciones { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
-    .nombre-opciones .btn { font-size: 1.05rem; overflow-wrap: anywhere; }
     #dlgVinculo #vinSolo, #dlgVinculo #vinJuntos { margin-bottom: 10px; }
 
     /* ================= RESPONSIVE ================= */
@@ -1101,6 +1100,7 @@
 
     <div id="vinJuntos" class="oculto">
       <p class="vin-estado" id="vinEstado"></p>
+      <button type="button" class="btn secundario" id="vinRenombrar">Cambiar nombre</button>
       <button type="button" class="btn secundario" id="vinDesvincular">Desvincular</button>
     </div>
 
@@ -1108,13 +1108,21 @@
     <div class="acciones"><button type="button" class="btn secundario" id="vinCerrar">Cerrar</button></div>
   </dialog>
 
-  <!-- ===== Elegir nombre al vincularse ===== -->
+  <!-- ===== Nombre del vínculo ===== -->
   <dialog class="dialogo" id="dlgNombre" aria-labelledby="nomTitulo">
-    <h3 class="titulo-dialogo" id="nomTitulo">Elijan un nombre</h3>
-    <p class="ayuda" id="nomAyuda"></p>
-    <div class="nombre-opciones" id="nomOpciones"></div>
-    <p class="mensaje" id="nomMensaje" role="alert"></p>
-    <div class="acciones"><button type="button" class="btn secundario" id="nomDespues">Decidir después</button></div>
+    <form id="formNombre" novalidate>
+      <h3 class="titulo-dialogo" id="nomTitulo">Nombre para sus memorias</h3>
+      <p class="ayuda" id="nomAyuda">Escriban el nombre de su historia. Los dos lo verán en lugar de los nombres de sus cuentas. Después solo podrán cambiarlo una vez cada 3 meses.</p>
+      <div class="campo">
+        <label for="nomInput">Nombre del vínculo</label>
+        <input type="text" id="nomInput" maxlength="40" placeholder="Ej. Nuestro pequeño universo" autocomplete="off">
+      </div>
+      <p class="mensaje" id="nomMensaje" role="alert"></p>
+      <div class="acciones">
+        <button type="button" class="btn secundario" id="nomDespues">Decidir después</button>
+        <button type="submit" class="btn" id="nomGuardar">Guardar nombre</button>
+      </div>
+    </form>
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1928,8 +1936,8 @@
       return "Algo falló: " + ((err && err.message) || "error desconocido");
     }
 
-    const vin = { codigo: "", vinculado: false, pareja: "" };
-    const autorDe = (i) => !vin.vinculado ? "" : (i.user_id === usuarioId ? "Tú" : (vin.pareja || "Tu pareja"));
+    const vin = { codigo: "", vinculado: false, pareja: "", desde: "", nombre: "", puede: true, proximo: "" };
+    const autorDe = (i) => !vin.vinculado ? "" : (i.user_id === usuarioId ? "Tú" : "Tu pareja");
     const vinMensaje = $("vinMensaje"), vinInput = $("vinInput");
 
     function vinMsg(texto, tipo) { vinMensaje.className = "mensaje" + (tipo ? " " + tipo : ""); vinMensaje.textContent = texto || ""; }
@@ -1939,9 +1947,12 @@
       $("vinSolo").classList.toggle("oculto", vin.vinculado);
       $("vinJuntos").classList.toggle("oculto", !vin.vinculado);
       $("vinEstado").textContent = vin.vinculado
-        ? "Tus recuerdos están vinculados con " + (vin.pareja || "tu pareja") + ". Ambos ven lo que el otro guarda."
+        ? (vin.nombre ? "Sus memorias se llaman «" + vin.nombre + "»." : "Sus recuerdos están vinculados.") + " Ambos ven lo que el otro guarda."
         : "";
-      $("btnVinculo").textContent = vin.vinculado ? "Vinculado con " + (vin.pareja || "tu pareja") : "Mi código y vínculo";
+      $("btnVinculo").textContent = vin.vinculado ? "Nuestro vínculo" : "Mi código y vínculo";
+      $("vinRenombrar").textContent = vin.nombre ? "Cambiar nombre" : "Ponerle nombre";
+      $("vinRenombrar").disabled = !!vin.nombre && !vin.puede;
+      if (vin.nombre && !vin.puede) $("vinEstado").textContent += " Podrán cambiar el nombre a partir del " + vin.proximo + ".";
     }
 
     async function cargarVinculo() {
@@ -1951,66 +1962,76 @@
       vin.codigo = (f && f.codigo) || "";
       vin.vinculado = !!(f && f.vinculado_en);
       vin.pareja = (f && f.companero_nombre) || "";
+      vin.desde = (f && f.vinculado_en) || "";
+      await leerNombre();
       pintarVinculo();
       pintarNombre();
       revisarNombre();
       return null;
     }
 
-    // ---------- Nombre que se muestra (en lugar del nombre de sesión) ----------
-    // Al vincularse, cada persona elige cuál de los dos nombres quiere ver.
-    // Se guarda en los datos de su cuenta: { pareja, elegido }.
+    // ---------- Nombre del vínculo (se muestra como nombre de sesión) ----------
+    // Compartido por la pareja. Requiere ejecutar nombre_vinculo.sql en Supabase.
     let sesionUser = null;
-    const dlgNombre = $("dlgNombre");
+    let nombrePospuesto = false;
+    const dlgNombre = $("dlgNombre"), nomInput = $("nomInput");
 
-    function nombreVinculo() {
-      const g = sesionUser && sesionUser.user_metadata && sesionUser.user_metadata.nombre_vinculo;
-      return (vin.vinculado && g && g.pareja === vin.pareja && g.elegido) ? g.elegido : "";
+    async function leerNombre() {
+      if (!vin.vinculado) { vin.nombre = ""; vin.puede = true; vin.proximo = ""; nombrePospuesto = false; return true; }
+      const { data, error } = await db.rpc("leer_nombre_vinculo");
+      if (error) return false;
+      vin.nombre = (data && data.nombre) || "";
+      vin.puede = !data || data.puede_cambiar;
+      vin.proximo = data ? new Date(data.proximo_cambio).toLocaleDateString("es-PE", { day: "numeric", month: "long", year: "numeric" }) : "";
+      return true;
     }
 
     function pintarNombre() {
       if (!sesionUser) return;
-      $("correoUsuario").textContent = nombreVinculo() || nombreDe(sesionUser);
+      $("correoUsuario").textContent = (vin.vinculado && vin.nombre) || nombreDe(sesionUser);
     }
 
-    async function guardarNombre(elegido) {
+    function abrirNombre() {
+      if (dlgVinculo.open) dlgVinculo.close();
+      nomInput.value = vin.nombre;
+      $("nomMensaje").textContent = "";
+      $("nomDespues").textContent = vin.nombre ? "Cancelar" : "Decidir después";
+      dlgNombre.showModal();
+      nomInput.focus();
+    }
+
+    // Si están vinculados y todavía no tienen nombre, lo pide
+    function revisarNombre() {
+      if (!sesionUser || !vin.vinculado || vin.nombre || nombrePospuesto || dlgNombre.open) return;
+      abrirNombre();
+    }
+
+    $("formNombre").addEventListener("submit", async (e) => {
+      e.preventDefault();
       const msg = $("nomMensaje");
-      msg.className = "mensaje"; msg.textContent = "";
-      dlgNombre.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      const nombre = nomInput.value.trim().replace(/\s+/g, " ");
+      msg.className = "mensaje fallo";
+      if (nombre.length < 2) { msg.textContent = "Escribe al menos 2 letras."; return; }
+      msg.textContent = "";
+      $("nomGuardar").disabled = true;
       try {
-        const { data, error } = await db.auth.updateUser({ data: { nombre_vinculo: { pareja: vin.pareja, elegido } } });
+        const { error } = await db.rpc("guardar_nombre_vinculo", { p_nombre: nombre });
         if (error) throw error;
-        sesionUser = data.user || sesionUser;
+        vin.nombre = nombre;
+        await leerNombre();
+        pintarVinculo();
         pintarNombre();
         dlgNombre.close();
       } catch (err) {
-        msg.className = "mensaje fallo";
-        msg.textContent = "No pudimos guardar el nombre. Inténtalo de nuevo.";
+        msg.textContent = (err && err.code === "PGRST202") ? "Falta ejecutar nombre_vinculo.sql en el SQL Editor de Supabase." : "No pudimos guardar el nombre. " + ((err && err.message) || "Inténtalo de nuevo.");
       } finally {
-        dlgNombre.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+        $("nomGuardar").disabled = false;
       }
-    }
-
-    // Si están vinculados y aún no se eligió nombre para esta pareja, lo pregunta
-    function revisarNombre() {
-      if (!sesionUser || !vin.vinculado || !vin.pareja || dlgNombre.open) return;
-      if (nombreVinculo()) return;
-      const mio = nombreDe(sesionUser);
-      if (dlgVinculo.open) dlgVinculo.close();
-      $("nomAyuda").textContent = "Ya están vinculados. Elige cuál de los dos nombres quieres ver aquí en lugar de tu nombre de sesión.";
-      $("nomMensaje").textContent = "";
-      const caja = $("nomOpciones");
-      caja.replaceChildren();
-      [mio, vin.pareja].forEach((n) => {
-        const b = document.createElement("button");
-        b.type = "button"; b.className = "btn"; b.textContent = n;
-        b.addEventListener("click", () => guardarNombre(n));
-        caja.append(b);
-      });
-      dlgNombre.showModal();
-    }
+    });
 
     $("nomDespues").addEventListener("click", () => dlgNombre.close());
+    dlgNombre.addEventListener("close", () => { if (!vin.nombre) nombrePospuesto = true; });
+    $("vinRenombrar").addEventListener("click", abrirNombre);
 
     function recargarTodo() { urls.clear(); cargarDatos(); }
 
@@ -2044,6 +2065,7 @@
         const { data, error } = await db.rpc("vincular_con_codigo", { p_codigo: vinInput.value });
         if (error) throw error;
         if (!data || !data.ok) return vinMsg(textoErrorVinculo(data && data.error), "fallo");
+        nombrePospuesto = false;
         await cargarVinculo();
         vinMsg("¡Listo! Ahora sus recuerdos están juntos.", "ok");
         recargarTodo();
