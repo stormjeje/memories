@@ -864,6 +864,10 @@
     #dlgVinculo .btn { margin-top: 0; }
     #dlgNombre .btn { margin-top: 0; }
     #vinRenombrar { margin-bottom: 10px; }
+    #dlgMusica .ayuda { color: var(--suave); line-height: 1.45; margin: 0 0 16px; }
+    /* Reproductor de YouTube / Spotify */
+    #musCaja { position: fixed; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 5; width: 220px; border-radius: 12px; overflow: hidden; }
+    #musCaja iframe { display: block; width: 100%; border: 0; }
     #dlgNombre .ayuda { color: var(--suave); line-height: 1.45; margin: 0 0 16px; }
     #dlgVinculo #vinSolo, #dlgVinculo #vinJuntos { margin-bottom: 10px; }
 
@@ -994,6 +998,8 @@
           <span class="usuario-punto" aria-hidden="true"></span>
           <span class="usuario-nombre" id="correoUsuario"></span>
         </div>
+        <button type="button" class="btn secundario btn-salir" id="btnMusica">Música</button>
+        <button type="button" class="btn secundario btn-salir oculto" id="btnSonido" aria-pressed="false">Activar música</button>
         <button type="button" class="btn secundario btn-salir" id="btnVinculo">Mi código y vínculo</button>
         <a href="logout.html" class="btn secundario btn-salir">Cerrar sesión</a>
       </div>
@@ -1111,6 +1117,28 @@
     <p class="mensaje" id="vinMensaje" role="alert"></p>
     <div class="acciones"><button type="button" class="btn secundario" id="vinCerrar">Cerrar</button></div>
   </dialog>
+
+  <!-- ===== Música ===== -->
+  <dialog class="dialogo" id="dlgMusica" aria-labelledby="musTitulo">
+    <form id="formMusica" novalidate>
+      <h3 class="titulo-dialogo" id="musTitulo">Nuestra música</h3>
+      <p class="ayuda">Pega un enlace o sube un archivo .mp3. Al guardar, no podrán cambiarla durante 3 meses.</p>
+      <div class="campo">
+        <label for="musLink">Enlace de YouTube o Spotify</label>
+        <input type="text" id="musLink" placeholder="https://..." autocomplete="off" autocapitalize="none" spellcheck="false">
+      </div>
+      <div class="campo">
+        <label for="musArchivo">O un archivo .mp3 (máximo 15 MB)</label>
+        <input type="file" class="control" id="musArchivo" accept=".mp3,audio/mpeg">
+      </div>
+      <p class="mensaje" id="musMensaje" role="alert"></p>
+      <div class="acciones">
+        <button type="button" class="btn secundario" id="musCancelar">Cancelar</button>
+        <button type="submit" class="btn" id="musGuardar">Guardar música</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="musCaja" class="oculto"></div>
 
   <!-- ===== Nombre del vínculo ===== -->
   <dialog class="dialogo" id="dlgNombre" aria-labelledby="nomTitulo">
@@ -1967,6 +1995,7 @@
       vin.vinculado = !!(f && f.vinculado_en);
       vin.pareja = (f && f.companero_nombre) || "";
       vin.desde = (f && f.vinculado_en) || "";
+      cargarMusica();
       await leerNombre();
       pintarVinculo();
       pintarNombre();
@@ -2036,6 +2065,174 @@
     $("nomDespues").addEventListener("click", () => dlgNombre.close());
     dlgNombre.addEventListener("close", () => { if (!vin.nombre) nombrePospuesto = true; });
     $("vinRenombrar").addEventListener("click", abrirNombre);
+
+    // ---------- Música (requiere musica.sql) ----------
+    const dlgMusica = $("dlgMusica"), musCaja = $("musCaja"), btnSonido = $("btnSonido");
+    const mus = { clave: "", tipo: "", valor: "", sonando: false, audio: null, marco: null, spotify: null, turno: 0 };
+
+    function leerEnlace(texto) {
+      let u;
+      try { u = new URL(texto.trim()); } catch (e) { return null; }
+      const host = u.hostname.replace(/^(www|m|music)\./, "");
+      const partes = u.pathname.split("/").filter(Boolean);
+      if (host === "youtu.be" || host === "youtube.com") {
+        const id = host === "youtu.be" ? partes[0]
+          : (u.searchParams.get("v") || (["shorts", "embed", "live"].includes(partes[0]) ? partes[1] : ""));
+        return /^[\w-]{11}$/.test(id || "") ? { tipo: "youtube", valor: id } : null;
+      }
+      if (host === "open.spotify.com") {
+        if (/^intl-/.test(partes[0] || "")) partes.shift();
+        const valor = partes.slice(0, 2).join("/");
+        return /^(track|album|playlist)\/[A-Za-z0-9]{22}$/.test(valor) ? { tipo: "spotify", valor } : null;
+      }
+      return null;
+    }
+
+    function pintarSonido(sonando) {
+      mus.sonando = sonando;
+      btnSonido.textContent = sonando ? "🔊 Silenciar música" : "🔇 Activar música";
+      btnSonido.setAttribute("aria-pressed", String(sonando));
+    }
+
+    function quitarMusica() {
+      mus.turno++;
+      if (mus.audio) mus.audio.pause();
+      if (mus.spotify) mus.spotify.destroy();
+      mus.audio = mus.marco = mus.spotify = null;
+      mus.clave = mus.tipo = mus.valor = "";
+      musCaja.replaceChildren();
+      musCaja.classList.add("oculto");
+      pintarSonido(false);
+    }
+
+    async function prepararMp3(ruta) {
+      const turno = mus.turno;
+      const { data, error } = await db.storage.from(BUCKET).createSignedUrls([ruta], 86400);
+      const url = !error && data && data[0] && data[0].signedUrl;
+      if (turno !== mus.turno) return;
+      if (!url) { mus.clave = ""; btnSonido.textContent = "No se pudo cargar la música"; return; }
+      mus.audio = new Audio(url);
+      mus.audio.loop = true;
+      mus.audio.play().then(() => pintarSonido(true)).catch(() => pintarSonido(false));  // el navegador puede exigir un toque
+    }
+
+    function abrirYoutube() {
+      const f = document.createElement("iframe");
+      f.height = 200;
+      f.title = "Nuestra música";
+      f.allow = "autoplay; encrypted-media";
+      f.referrerPolicy = "strict-origin-when-cross-origin";
+      f.src = "https://www.youtube.com/embed/" + mus.valor + "?autoplay=1&loop=1&playsinline=1&enablejsapi=1&playlist=" + mus.valor;
+      mus.marco = f;
+      musCaja.replaceChildren(f);
+      musCaja.classList.remove("oculto");
+      pintarSonido(true);
+    }
+
+    let apiSpotify = null;
+    function cargarSpotify() {
+      if (!apiSpotify) apiSpotify = new Promise((ok, mal) => {
+        window.onSpotifyIframeApiReady = ok;
+        const sc = document.createElement("script");
+        sc.src = "https://open.spotify.com/embed/iframe-api/v1";
+        sc.onerror = () => { apiSpotify = null; sc.remove(); mal(); };
+        document.body.append(sc);
+      });
+      return apiSpotify;
+    }
+
+    async function abrirSpotify() {
+      const turno = mus.turno;
+      const hueco = document.createElement("div");
+      musCaja.replaceChildren(hueco);
+      musCaja.classList.remove("oculto");
+      try {
+        const api = await cargarSpotify();
+        if (turno !== mus.turno) return;
+        api.createController(hueco, { uri: "spotify:" + mus.valor.replace("/", ":"), width: "100%", height: 80 }, (c) => {
+          if (turno !== mus.turno) return c.destroy();
+          mus.spotify = c;
+          c.addListener("ready", () => c.play());
+          c.addListener("playback_update", (e) => pintarSonido(!e.data.isPaused));
+        });
+      } catch (e) { musCaja.classList.add("oculto"); btnSonido.textContent = "No se pudo cargar Spotify"; }
+    }
+
+    btnSonido.addEventListener("click", () => {
+      if (mus.tipo === "mp3") {
+        if (!mus.audio) return;
+        if (mus.sonando) { mus.audio.pause(); pintarSonido(false); }
+        else mus.audio.play().then(() => pintarSonido(true)).catch(() => pintarSonido(false));
+      } else if (mus.tipo === "youtube") {
+        if (!mus.marco) return abrirYoutube();
+        const orden = (func) => mus.marco.contentWindow.postMessage(JSON.stringify({ event: "command", func, args: [] }), "https://www.youtube.com");
+        if (mus.sonando) orden("mute"); else { orden("unMute"); orden("playVideo"); }
+        pintarSonido(!mus.sonando);
+      } else if (mus.tipo === "spotify") {
+        if (!mus.spotify) return abrirSpotify();
+        mus.spotify.togglePlay();
+      }
+    });
+
+    async function cargarMusica() {
+      const { data, error } = await db.rpc("leer_musica");
+      if (error) return;
+      // "Música" solo aparece si aún no eligieron o si ya pasaron los 3 meses
+      $("btnMusica").classList.toggle("oculto", !!data && !data.puede_cambiar);
+      $("btnMusica").textContent = data ? "Cambiar música" : "Música";
+      btnSonido.classList.toggle("oculto", !data);
+      if (!data) return quitarMusica();
+      const clave = data.tipo + ":" + data.valor;
+      if (clave === mus.clave) return;
+      quitarMusica();
+      mus.clave = clave; mus.tipo = data.tipo; mus.valor = data.valor;
+      if (data.tipo === "mp3") prepararMp3(data.valor);
+    }
+
+    function musMsg(texto) { $("musMensaje").className = "mensaje fallo"; $("musMensaje").textContent = texto || ""; }
+
+    $("btnMusica").addEventListener("click", () => {
+      $("formMusica").reset(); musMsg("");
+      menuMovil(false);
+      dlgMusica.showModal();
+    });
+    $("musCancelar").addEventListener("click", () => dlgMusica.close());
+
+    $("formMusica").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      musMsg("");
+      const texto = $("musLink").value.trim(), archivo = $("musArchivo").files[0];
+      if (!texto === !archivo) return musMsg("Elige una sola opción: un enlace o un archivo .mp3.");
+      let eleccion = texto ? leerEnlace(texto) : null;
+      if (texto && !eleccion) return musMsg("Ese enlace no sirve. Copia el de una canción de YouTube o Spotify.");
+      if (archivo && !/\.mp3$/i.test(archivo.name)) return musMsg("El archivo debe ser .mp3.");
+      if (archivo && archivo.size > 15 * 1048576) return musMsg("El archivo pesa más de 15 MB.");
+      $("musGuardar").disabled = true;
+      $("musGuardar").textContent = "Guardando...";
+      let ruta = "";
+      try {
+        if (archivo) {
+          ruta = usuarioId + "/musica-" + uid() + ".mp3";
+          const { error } = await db.storage.from(BUCKET).upload(ruta, archivo, { contentType: "audio/mpeg", upsert: false });
+          if (error) { ruta = ""; throw error; }
+          eleccion = { tipo: "mp3", valor: ruta };
+        }
+        const { error } = await db.rpc("guardar_musica", { p_tipo: eleccion.tipo, p_valor: eleccion.valor });
+        if (error) throw error;
+        ruta = "";
+        dlgMusica.close();
+        await cargarMusica();
+        if (mus.tipo === "youtube") abrirYoutube();
+        if (mus.tipo === "spotify") abrirSpotify();
+      } catch (err) {
+        if (ruta) await db.storage.from(BUCKET).remove([ruta]).catch(() => {});
+        musMsg(err && err.code === "PGRST202" ? "Falta ejecutar musica.sql en el SQL Editor de Supabase."
+          : "No pudimos guardar la música. " + ((err && err.message) || ""));
+      } finally {
+        $("musGuardar").disabled = false;
+        $("musGuardar").textContent = "Guardar música";
+      }
+    });
 
     function recargarTodo() { urls.clear(); cargarDatos(); }
 
