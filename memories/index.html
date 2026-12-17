@@ -864,28 +864,6 @@
     #dlgVinculo .btn { margin-top: 0; }
     #dlgNombre .btn { margin-top: 0; }
     #vinRenombrar { margin-bottom: 10px; }
-    /* Resumen */
-    .en-resumen :is(.btn-agregar, .barra, .resumen, .rejilla) { display: none !important; }
-    .universo { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; isolation: isolate; }
-    .universo .corazon-foto { position: absolute; left: 0; top: 0; width: clamp(50px, 9.5vmin, 82px); aspect-ratio: 1; padding: 0; border: 0; background: none; opacity: 0;
-      cursor: pointer; pointer-events: auto; filter: drop-shadow(0 0 2px #ffdceb) drop-shadow(0 0 9px rgba(255, 70, 130, 0.8)); will-change: transform, opacity; }
-    .universo img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none;
-      -webkit-mask: var(--corazon) center / contain no-repeat; mask: var(--corazon) center / contain no-repeat; }
-    .universo { --corazon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 3 96 87'%3E%3Cpath d='M50 88C22 66 4 48 4 28C4 14 15 5 28 5C38 5 46 10 50 18C54 10 62 5 72 5C85 5 96 14 96 28C96 48 78 66 50 88Z'/%3E%3C/svg%3E"); }
-    /* en Resumen los toques en la zona libre llegan a los corazones */
-    body.viendo-resumen .app { pointer-events: none; }
-    body.viendo-resumen :is(.lateral, .menu-movil) { pointer-events: auto; }
-    #dlgFoto { text-align: center; }
-    #fotoGrande { display: block; width: 100%; max-height: 55vh; object-fit: contain; border-radius: 14px; margin-bottom: 14px; }
-    #dlgFoto .ver-fecha { margin-bottom: 14px; }
-    .sonido { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-    #btnSonido { width: 48px; flex: none; margin: 0; padding: 8px 0; font-size: 1.15rem; }
-    #volumen { flex: 1; min-width: 0; height: 32px; accent-color: var(--rosa); cursor: pointer; background: none; border: 0; box-shadow: none; padding: 0; }
-    #volumen:focus-visible { outline: 2px solid var(--rosa); outline-offset: 2px; border-radius: 8px; }
-    #dlgMusica .ayuda { color: var(--suave); line-height: 1.45; margin: 0 0 16px; }
-    /* Reproductor de YouTube / Spotify */
-    #musCaja { position: fixed; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 5; width: 220px; border-radius: 12px; overflow: hidden; }
-    #musCaja iframe { display: block; width: 100%; border: 0; }
     #dlgNombre .ayuda { color: var(--suave); line-height: 1.45; margin: 0 0 16px; }
     #dlgVinculo #vinSolo, #dlgVinculo #vinJuntos { margin-bottom: 10px; }
 
@@ -967,6 +945,87 @@
       .ver-medio img, .ver-medio video { max-height: 70dvh; }
       .dialogo, .dialogo.ancho { max-height: calc(100dvh - 12px); }
     }
+
+    /* ================= NOTITAS Y NOTIFICACIONES ================= */
+    .campana {
+      position: fixed; z-index: 4;
+      right: max(18px, env(safe-area-inset-right));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      display: grid; place-items: center;
+      width: 58px; height: 58px; padding: 0; border: none; border-radius: 50%;
+      color: #fff; cursor: pointer;
+      background: linear-gradient(135deg, #e11d6a, #ff4d8d 55%, #c026d3);
+      box-shadow: 0 10px 30px rgba(255, 45, 111, 0.5);
+      transition: transform 0.2s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .campana:hover { transform: scale(1.07); }
+    .campana:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+    .campana svg { width: 26px; height: 26px; transform-origin: 50% 10%; }
+    .campana.suena svg { animation: sonar 0.9s ease; }
+    @keyframes sonar { 20% { transform: rotate(18deg); } 40% { transform: rotate(-15deg); } 60% { transform: rotate(9deg); } 80% { transform: rotate(-5deg); } }
+    .contador {
+      position: absolute; top: -2px; right: -2px; min-width: 22px; height: 22px; padding: 0 6px;
+      display: grid; place-items: center; border-radius: 999px;
+      background: #fff; color: #be185d; font-size: 0.75rem; font-weight: 800;
+    }
+    .app.con-campana .contenido { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+
+    .panel-notis {
+      position: fixed; z-index: 4;
+      right: max(18px, env(safe-area-inset-right));
+      bottom: calc(max(18px, env(safe-area-inset-bottom)) + 70px);
+      width: min(360px, calc(100vw - 24px));
+      max-height: min(560px, calc(100vh - 110px));
+      max-height: min(560px, calc(100dvh - 110px));
+      display: flex; flex-direction: column; gap: 12px; padding: 18px;
+      border-radius: 22px; border: 1px solid rgba(255, 92, 147, 0.35);
+      background: rgba(18, 5, 20, 0.95);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7), 0 0 60px rgba(255, 60, 130, 0.2);
+      overflow-y: auto; overscroll-behavior: contain;
+      animation: aparecer 0.35s cubic-bezier(.2,.8,.2,1) both;
+    }
+    .panel-notis > * { flex: none; }
+    .panel-notis .titulo-dialogo { margin: 0; font-size: 2rem; padding-right: 44px; }
+    .panel-notis .btn { margin: 0; }
+    .form-notita { display: flex; flex-direction: column; gap: 8px; }
+    .form-notita textarea.control { min-height: 84px; resize: none; }
+    .form-notita .acciones { margin: 0; }
+    .msg-notita { text-align: center; font-size: 0.82rem; }
+    .msg-notita:empty { display: none; }
+    .msg-notita.ok { color: #86efac; }
+    .msg-notita.fallo { color: #ff8aa5; }
+    .lista-notis { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .noti {
+      padding: 10px 13px; border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .noti.nueva { background: rgba(255, 92, 147, 0.15); border-color: rgba(255, 92, 147, 0.45); }
+    .noti small, .toast small { display: block; font-size: 0.74rem; color: var(--suave); margin-bottom: 3px; }
+    .noti p { font-size: 0.92rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .sin-notis { text-align: center; color: var(--suave); font-style: italic; font-size: 0.9rem; padding: 16px 0; }
+
+    /* Tarjetitas flotantes, solo a la derecha */
+    .toasts {
+      position: fixed; z-index: 7; margin: 0; padding: 0; border: none; background: none; overflow: visible;
+      inset: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) auto auto;
+      width: min(300px, 78vw); height: auto;
+      flex-direction: column; gap: 10px; pointer-events: none; color: var(--texto);
+    }
+    .toasts:not([popover]), .toasts:popover-open { display: flex; }
+    .toast {
+      padding: 12px 15px; border-radius: 16px;
+      background: rgba(30, 8, 30, 0.96); border: 1px solid rgba(255, 92, 147, 0.5);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55), 0 0 30px rgba(255, 60, 130, 0.3);
+      animation: entrar 0.4s cubic-bezier(.2,.8,.2,1) both;
+    }
+    .toast p {
+      font-size: 0.92rem; line-height: 1.4; overflow-wrap: anywhere;
+      display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .toast.sale { animation: salir 0.35s ease forwards; }
+    @keyframes entrar { from { opacity: 0; transform: translateX(110%); } to { opacity: 1; transform: none; } }
+    @keyframes salir { to { opacity: 0; transform: translateX(110%); } }
   </style>
 </head>
 <body class="pagina-app">
@@ -1005,21 +1064,12 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5C6 16.5 3 13 3 9.2 3 6.6 5 4.5 7.5 4.5c1.7 0 3.4.9 4.5 2.6 1.1-1.7 2.8-2.6 4.5-2.6 2.5 0 4.5 2.1 4.5 4.7 0 3.8-3 7.3-9 11.3z"/></svg>
           <span>Recuerdos</span>
         </button>
-        <button type="button" class="item" data-seccion="resumen">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
-          <span>Resumen</span>
-        </button>
       </nav>
 
       <div class="lateral-pie">
         <div class="usuario">
           <span class="usuario-punto" aria-hidden="true"></span>
           <span class="usuario-nombre" id="correoUsuario"></span>
-        </div>
-        <button type="button" class="btn secundario btn-salir" id="btnMusica">Música</button>
-        <div class="sonido oculto" id="sonido">
-          <button type="button" class="btn secundario" id="btnSonido" aria-pressed="false" aria-label="Activar música" title="Activar música">🔇</button>
-          <input type="range" id="volumen" min="0" max="100" step="5" value="70" aria-label="Volumen">
         </div>
         <button type="button" class="btn secundario btn-salir" id="btnVinculo">Mi código y vínculo</button>
         <a href="logout.html" class="btn secundario btn-salir">Cerrar sesión</a>
@@ -1065,7 +1115,35 @@
       </div>
     </main>
 
+    <!-- ===== Campanita (solo con vínculo) ===== -->
+    <button type="button" class="campana oculto" id="btnCampana" aria-label="Notificaciones" aria-expanded="false" aria-controls="panelNotis">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 20.5a2 2 0 0 0 3.4 0"/></svg>
+      <span class="contador oculto" id="contador"></span>
+    </button>
+
+    <section class="panel-notis oculto" id="panelNotis" role="dialog" aria-labelledby="notisTitulo">
+      <button type="button" class="cerrar" id="notisCerrar" aria-label="Cerrar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <h3 class="titulo-dialogo" id="notisTitulo">Notificaciones</h3>
+
+      <button type="button" class="btn" id="btnEscribirNotita">Mandar una notita 💌</button>
+      <form class="form-notita oculto" id="formNotita" novalidate>
+        <textarea class="control" id="notitaTexto" rows="3" maxlength="300" placeholder="Escríbele algo bonito..." aria-label="Tu notita"></textarea>
+        <div class="acciones">
+          <button type="button" class="btn secundario" id="notitaCancelar">Cancelar</button>
+          <button type="submit" class="btn" id="notitaEnviar">Enviar</button>
+        </div>
+      </form>
+      <p class="msg-notita" id="notitaMensaje" role="status"></p>
+
+      <ul class="lista-notis" id="listaNotis"></ul>
+      <p class="sin-notis" id="sinNotis">Todavía no tienes notitas.</p>
+    </section>
+
   </div>
+
+  <div class="toasts" id="toasts" popover="manual" aria-live="polite"></div>
 
   <!-- ===== Agregar ===== -->
   <dialog class="dialogo" id="dlgAgregar" aria-labelledby="agTitulo">
@@ -1137,36 +1215,6 @@
 
     <p class="mensaje" id="vinMensaje" role="alert"></p>
     <div class="acciones"><button type="button" class="btn secundario" id="vinCerrar">Cerrar</button></div>
-  </dialog>
-
-  <!-- ===== Música ===== -->
-  <dialog class="dialogo" id="dlgMusica" aria-labelledby="musTitulo">
-    <form id="formMusica" novalidate>
-      <h3 class="titulo-dialogo" id="musTitulo">Nuestra música</h3>
-      <p class="ayuda">Pega un enlace o sube un archivo .mp3. Al guardar, no podrán cambiarla durante 3 meses.</p>
-      <div class="campo">
-        <label for="musLink">Enlace de YouTube o Spotify</label>
-        <input type="text" id="musLink" placeholder="https://..." autocomplete="off" autocapitalize="none" spellcheck="false">
-      </div>
-      <div class="campo">
-        <label for="musArchivo">O un archivo .mp3 (máximo 15 MB)</label>
-        <input type="file" class="control" id="musArchivo" accept=".mp3,audio/mpeg">
-      </div>
-      <p class="mensaje" id="musMensaje" role="alert"></p>
-      <div class="acciones">
-        <button type="button" class="btn secundario" id="musCancelar">Cancelar</button>
-        <button type="submit" class="btn" id="musGuardar">Guardar música</button>
-      </div>
-    </form>
-  </dialog>
-  <div id="musCaja" class="oculto"></div>
-
-  <!-- ===== Foto del resumen ===== -->
-  <dialog class="dialogo" id="dlgFoto" aria-labelledby="fotoNombre">
-    <img id="fotoGrande" alt="">
-    <h3 class="titulo-dialogo" id="fotoNombre"></h3>
-    <p class="ver-fecha" id="fotoFecha"></p>
-    <div class="acciones"><button type="button" class="btn secundario" id="fotoCerrar">Cerrar</button></div>
   </dialog>
 
   <!-- ===== Nombre del vínculo ===== -->
@@ -1403,7 +1451,6 @@
         });
       }
 
-      const EDAD = 400;   // segundos ya "vividos": el universo aparece formado desde el inicio
       let ultimaFugaz = 0;
       const t0 = performance.now();
 
@@ -1437,7 +1484,7 @@
 
         ctx.globalCompositeOperation = "lighter";
         for (const p of particulas) {
-          const a = p.ang + ((reducir ? 0 : t) + EDAD) * p.vel * 1000;
+          const a = p.ang + t * p.vel * 1000 * (reducir ? 0 : 1);
           const r = p.radio * escala;
           const x = Math.cos(a) * r;
           const y = Math.sin(a) * r * inclinacion;
@@ -1562,8 +1609,7 @@
         tipo: "recuerdo", etiqueta: "Nuestros", titulo: "Recuerdos", uno: "recuerdo", varios: "recuerdos", nuevo: "Agregar recuerdo",
         archivo: "opt", accept: "image/*", multiple: false, archivoLabel: "Foto (opcional)", textoLabel: "Cuéntalo",
         vacio: "Aún no hay recuerdos. Guarda el primero."
-      },
-      resumen: { etiqueta: "Nuestro", titulo: "Resumen", varios: "", nuevo: "" }   // solo muestra, no se agrega nada
+      }
     };
 
     const $ = (id) => document.getElementById(id);
@@ -1575,7 +1621,7 @@
     const agMensaje = $("agMensaje"), agGuardar = $("agGuardar");
     const dlgVinculo = $("dlgVinculo");
     const dlgVer = $("dlgVer"), verMedio = $("verMedio"), verBorrar = $("verBorrar");
-    const items = document.querySelectorAll(".item[data-seccion]");
+    const items = document.querySelectorAll(".item");
 
     let seccion = "videos";
     let datos = [];            // todo lo guardado (todas las secciones)
@@ -1655,114 +1701,13 @@
       render();
     }
 
-    // ---------- Resumen: las fotos salen del universo y giran sin parar ----------
-    const universo = { capa: null, clave: null, cuadro: 0, turno: 0 };
-
-    function cerrarUniverso() {
-      universo.turno++;
-      cancelAnimationFrame(universo.cuadro);
-      if (universo.capa) universo.capa.remove();
-      universo.capa = null;
-      universo.clave = null;
-      document.body.classList.remove("viendo-resumen");
-    }
-
-    async function pintarUniverso() {
-      if (cargando) { cerrarUniverso(); vacio.textContent = "Cargando..."; vacio.classList.remove("oculto"); return; }
-      // Solo fotos guardadas en Fotos, Cartas y Recuerdos
-      const conFotos = datos.filter((i) => ["foto", "carta", "recuerdo"].includes(i.tipo));
-      const rutas = conFotos.flatMap(rutasDe);
-      vacio.textContent = "Aún no hay fotos para mostrar. Aparecerán aquí las de Fotos, Cartas y Recuerdos.";
-      vacio.classList.toggle("oculto", rutas.length > 0);
-      const clave = rutas.join("|");
-      if (clave === universo.clave) return;
-      cerrarUniverso();
-      universo.clave = clave;
-      if (!rutas.length) return;
-      const turno = universo.turno;
-      rutas.sort(() => Math.random() - 0.5);
-      try { await asegurarUrls(conFotos); }
-      catch (err) { universo.clave = null; setAviso(traducirErrorDB(err)); return; }
-      if (turno !== universo.turno) return;
-
-      const capa = document.createElement("div");
-      capa.className = "universo";
-      document.body.append(capa);
-      document.body.classList.add("viendo-resumen");
-      universo.capa = capa;
-
-      const cola = rutas.filter((p) => urls.has(p));
-      const cuantas = Math.min(cola.length, window.innerWidth < 700 ? 12 : 22);
-      let siguiente = 0;
-      const duenoDe = new Map(conFotos.flatMap((i) => rutasDe(i).map((p) => [p, i])));
-      const poner = (img) => {
-        const ruta = cola[siguiente++ % cola.length], item = duenoDe.get(ruta);
-        img.src = urls.get(ruta).url;
-        img.alt = item.nombre;
-        img.item = item;
-      };
-      const fotos = Array.from({ length: cuantas }, (_, n) => {
-        const img = document.createElement("img");
-        const boton = document.createElement("button");
-        boton.type = "button";
-        boton.className = "corazon-foto";
-        img.addEventListener("error", () => { boton.style.visibility = "hidden"; });
-        img.addEventListener("load", () => { boton.style.visibility = ""; });
-        boton.addEventListener("click", () => abrirFoto(img));
-        poner(img);
-        boton.append(img);
-        capa.append(boton);
-        return { img, boton, n, vuelta: 0 };
-      });
-
-      const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const inicio = performance.now();
-      const DURA = 60;                       // segundos que tarda cada foto en ir del centro al borde
-      const cos = Math.cos(-0.35), sen = Math.sin(-0.35);   // misma inclinación que la galaxia
-
-      function cuadro(ahora) {
-        const t = quieto ? 0 : (ahora - inicio) / 1000;
-        const W = window.innerWidth, H = window.innerHeight;
-        const orilla = W > 900 ? lateral.offsetWidth : 0;
-        const ancho = (W - orilla) / 2, cx = orilla + ancho;
-        const entrada = quieto ? 1 : 1 - Math.pow(1 - Math.min(1, t / 3), 3);
-        for (const f of fotos) {
-          const avance = t / DURA + ((f.n * 0.618034 + 0.12) % 1);   // distancias repartidas
-          const p = avance % 1;
-          // al terminar una vuelta vuelve a nacer en el centro con la siguiente foto
-          if (Math.floor(avance) !== f.vuelta) { f.vuelta = Math.floor(avance); if (cola.length > cuantas) poner(f.img); }
-          const ang = (f.n / cuantas) * Math.PI * 2 + t * 0.13;          // repartidas alrededor y girando
-          const radio = (0.14 + 0.86 * p) * entrada;
-          const x = Math.cos(ang) * radio * Math.min(ancho * 0.95, 620);
-          const y = Math.sin(ang) * radio * Math.min(H * 0.4, 360);
-          const cerca = (Math.sin(ang) + 1) / 2;                  // las de adelante se ven más grandes
-          const tam = (0.35 + 0.45 * p + 0.3 * cerca) * (0.3 + 0.7 * entrada);
-          f.boton.style.transform = "translate(" + (cx + x * cos - y * sen) + "px," + (H / 2 + x * sen + y * cos) + "px) translate(-50%,-50%) rotate(" + (Math.sin(ang) * 9) + "deg) scale(" + tam + ")";
-          f.boton.style.opacity = Math.min(1, p / 0.1, (1 - p) / 0.12) * (0.65 + 0.35 * cerca);
-          f.boton.style.zIndex = Math.round(cerca * 100);
-          f.boton.style.pointerEvents = p > 0.04 && p < 0.96 ? "auto" : "none";   // las casi invisibles no se tocan
-        }
-        if (!quieto) universo.cuadro = requestAnimationFrame(cuadro);
-      }
-      universo.cuadro = requestAnimationFrame(cuadro);
-    }
-
-    function abrirFoto(img) {
-      $("fotoGrande").src = img.src;
-      $("fotoGrande").alt = img.item.nombre;
-      $("fotoNombre").textContent = img.item.nombre;
-      $("fotoFecha").textContent = fechaLarga(img.item.fecha);
-      $("dlgFoto").showModal();
-    }
-    $("fotoCerrar").addEventListener("click", () => $("dlgFoto").close());
-    $("dlgFoto").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
-
     // ---------- Datos ----------
     async function cargarDatos() {
       cargando = true;
       setAviso("");
       render();
       const { data, error } = await db.from("elementos").select("*")
+        .neq("tipo", "notita")
         .order("fecha", { ascending: false }).order("creado", { ascending: false });
       cargando = false;
       if (error) { datos = []; setAviso(traducirErrorDB(error)); }
@@ -1837,10 +1782,6 @@
     }
 
     function render() {
-      const enResumen = seccion === "resumen";
-      contenido.classList.toggle("en-resumen", enResumen);
-      if (enResumen) { tokenPintado++; rejilla.replaceChildren(); pintarUniverso(); return; }
-      cerrarUniverso();
       const cfg = SECCIONES[seccion];
       const todos = datos.filter(i => i.tipo === cfg.tipo);
       const lista = filtrar(todos);
@@ -2122,6 +2063,7 @@
       $("vinRenombrar").textContent = vin.nombre ? "Cambiar nombre" : "Ponerle nombre";
       $("vinRenombrar").disabled = !!vin.nombre && !vin.puede;
       if (vin.nombre && !vin.puede) $("vinEstado").textContent += " Podrán cambiar el nombre a partir del " + vin.proximo + ".";
+      actualizarCampana();
     }
 
     async function cargarVinculo() {
@@ -2132,7 +2074,6 @@
       vin.vinculado = !!(f && f.vinculado_en);
       vin.pareja = (f && f.companero_nombre) || "";
       vin.desde = (f && f.vinculado_en) || "";
-      cargarMusica();
       await leerNombre();
       pintarVinculo();
       pintarNombre();
@@ -2203,197 +2144,6 @@
     dlgNombre.addEventListener("close", () => { if (!vin.nombre) nombrePospuesto = true; });
     $("vinRenombrar").addEventListener("click", abrirNombre);
 
-    // ---------- Música (requiere musica.sql) ----------
-    const dlgMusica = $("dlgMusica"), musCaja = $("musCaja"), btnSonido = $("btnSonido");
-    const mus = { clave: "", tipo: "", valor: "", sonando: false, audio: null, marco: null, spotify: null, turno: 0 };
-
-    function leerEnlace(texto) {
-      let u;
-      try { u = new URL(texto.trim()); } catch (e) { return null; }
-      const host = u.hostname.replace(/^(www|m|music)\./, "");
-      const partes = u.pathname.split("/").filter(Boolean);
-      if (host === "youtu.be" || host === "youtube.com") {
-        const id = host === "youtu.be" ? partes[0]
-          : (u.searchParams.get("v") || (["shorts", "embed", "live"].includes(partes[0]) ? partes[1] : ""));
-        return /^[\w-]{11}$/.test(id || "") ? { tipo: "youtube", valor: id } : null;
-      }
-      if (host === "open.spotify.com") {
-        if (/^intl-/.test(partes[0] || "")) partes.shift();
-        const valor = partes.slice(0, 2).join("/");
-        return /^(track|album|playlist)\/[A-Za-z0-9]{22}$/.test(valor) ? { tipo: "spotify", valor } : null;
-      }
-      return null;
-    }
-
-    function pintarSonido(sonando) {
-      mus.sonando = sonando;
-      btnSonido.textContent = sonando ? "🔊" : "🔇";
-      btnSonido.title = sonando ? "Silenciar música" : "Activar música";
-      btnSonido.setAttribute("aria-label", btnSonido.title);
-      btnSonido.setAttribute("aria-pressed", String(sonando));
-    }
-
-    function avisoSonido(texto) {
-      btnSonido.textContent = "⚠️"; btnSonido.title = texto; btnSonido.setAttribute("aria-label", texto);
-    }
-
-    // ----- Volumen (se recuerda en este dispositivo) -----
-    const volumen = $("volumen");
-    try { const g = localStorage.getItem("volumenMusica"); if (g !== null) volumen.value = g; } catch (e) {}
-    function ordenYoutube(func, args = []) {
-      if (mus.marco) mus.marco.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "https://www.youtube.com");
-    }
-    function aplicarVolumen() {
-      if (mus.audio) mus.audio.volume = volumen.value / 100;
-      ordenYoutube("setVolume", [Number(volumen.value)]);
-    }
-    volumen.addEventListener("input", () => {
-      aplicarVolumen();
-      try { localStorage.setItem("volumenMusica", volumen.value); } catch (e) {}
-    });
-
-    function quitarMusica() {
-      mus.turno++;
-      if (mus.audio) mus.audio.pause();
-      if (mus.spotify) mus.spotify.destroy();
-      mus.audio = mus.marco = mus.spotify = null;
-      mus.clave = mus.tipo = mus.valor = "";
-      musCaja.replaceChildren();
-      musCaja.classList.add("oculto");
-      pintarSonido(false);
-    }
-
-    async function prepararMp3(ruta) {
-      const turno = mus.turno;
-      const { data, error } = await db.storage.from(BUCKET).createSignedUrls([ruta], 86400);
-      const url = !error && data && data[0] && data[0].signedUrl;
-      if (turno !== mus.turno) return;
-      if (!url) { mus.clave = ""; avisoSonido("No se pudo cargar la música"); return; }
-      mus.audio = new Audio(url);
-      mus.audio.loop = true;
-      aplicarVolumen();
-      mus.audio.play().then(() => pintarSonido(true)).catch(() => pintarSonido(false));  // el navegador puede exigir un toque
-    }
-
-    function abrirYoutube() {
-      const f = document.createElement("iframe");
-      f.height = 200;
-      f.title = "Nuestra música";
-      f.allow = "autoplay; encrypted-media";
-      f.referrerPolicy = "strict-origin-when-cross-origin";
-      f.src = "https://www.youtube.com/embed/" + mus.valor + "?autoplay=1&loop=1&playsinline=1&enablejsapi=1&playlist=" + mus.valor;
-      mus.marco = f;
-      f.addEventListener("load", () => [500, 1500, 3000].forEach((ms) => setTimeout(aplicarVolumen, ms)));
-      musCaja.replaceChildren(f);
-      musCaja.classList.remove("oculto");
-      pintarSonido(true);
-    }
-
-    let apiSpotify = null;
-    function cargarSpotify() {
-      if (!apiSpotify) apiSpotify = new Promise((ok, mal) => {
-        window.onSpotifyIframeApiReady = ok;
-        const sc = document.createElement("script");
-        sc.src = "https://open.spotify.com/embed/iframe-api/v1";
-        sc.onerror = () => { apiSpotify = null; sc.remove(); mal(); };
-        document.body.append(sc);
-      });
-      return apiSpotify;
-    }
-
-    async function abrirSpotify() {
-      const turno = mus.turno;
-      const hueco = document.createElement("div");
-      musCaja.replaceChildren(hueco);
-      musCaja.classList.remove("oculto");
-      try {
-        const api = await cargarSpotify();
-        if (turno !== mus.turno) return;
-        api.createController(hueco, { uri: "spotify:" + mus.valor.replace("/", ":"), width: "100%", height: 80 }, (c) => {
-          if (turno !== mus.turno) return c.destroy();
-          mus.spotify = c;
-          c.addListener("ready", () => c.play());
-          c.addListener("playback_update", (e) => pintarSonido(!e.data.isPaused));
-        });
-      } catch (e) { musCaja.classList.add("oculto"); avisoSonido("No se pudo cargar Spotify"); }
-    }
-
-    btnSonido.addEventListener("click", () => {
-      if (mus.tipo === "mp3") {
-        if (!mus.audio) return;
-        if (mus.sonando) { mus.audio.pause(); pintarSonido(false); }
-        else mus.audio.play().then(() => pintarSonido(true)).catch(() => pintarSonido(false));
-      } else if (mus.tipo === "youtube") {
-        if (!mus.marco) return abrirYoutube();
-        if (mus.sonando) ordenYoutube("mute"); else { ordenYoutube("unMute"); ordenYoutube("playVideo"); aplicarVolumen(); }
-        pintarSonido(!mus.sonando);
-      } else if (mus.tipo === "spotify") {
-        if (!mus.spotify) return abrirSpotify();
-        mus.spotify.togglePlay();
-      }
-    });
-
-    async function cargarMusica() {
-      const { data, error } = await db.rpc("leer_musica");
-      if (error) return;
-      // "Música" solo aparece si aún no eligieron o si ya pasaron los 3 meses
-      $("btnMusica").classList.toggle("oculto", !!data && !data.puede_cambiar);
-      $("btnMusica").textContent = data ? "Cambiar música" : "Música";
-      $("sonido").classList.toggle("oculto", !data);
-      volumen.classList.toggle("oculto", !!data && data.tipo === "spotify");   // Spotify no permite cambiar el volumen
-      if (!data) return quitarMusica();
-      const clave = data.tipo + ":" + data.valor;
-      if (clave === mus.clave) return;
-      quitarMusica();
-      mus.clave = clave; mus.tipo = data.tipo; mus.valor = data.valor;
-      if (data.tipo === "mp3") prepararMp3(data.valor);
-    }
-
-    function musMsg(texto) { $("musMensaje").className = "mensaje fallo"; $("musMensaje").textContent = texto || ""; }
-
-    $("btnMusica").addEventListener("click", () => {
-      $("formMusica").reset(); musMsg("");
-      menuMovil(false);
-      dlgMusica.showModal();
-    });
-    $("musCancelar").addEventListener("click", () => dlgMusica.close());
-
-    $("formMusica").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      musMsg("");
-      const texto = $("musLink").value.trim(), archivo = $("musArchivo").files[0];
-      if (!texto === !archivo) return musMsg("Elige una sola opción: un enlace o un archivo .mp3.");
-      let eleccion = texto ? leerEnlace(texto) : null;
-      if (texto && !eleccion) return musMsg("Ese enlace no sirve. Copia el de una canción de YouTube o Spotify.");
-      if (archivo && !/\.mp3$/i.test(archivo.name)) return musMsg("El archivo debe ser .mp3.");
-      if (archivo && archivo.size > 15 * 1048576) return musMsg("El archivo pesa más de 15 MB.");
-      $("musGuardar").disabled = true;
-      $("musGuardar").textContent = "Guardando...";
-      let ruta = "";
-      try {
-        if (archivo) {
-          ruta = usuarioId + "/musica-" + uid() + ".mp3";
-          const { error } = await db.storage.from(BUCKET).upload(ruta, archivo, { contentType: "audio/mpeg", upsert: false });
-          if (error) { ruta = ""; throw error; }
-          eleccion = { tipo: "mp3", valor: ruta };
-        }
-        const { error } = await db.rpc("guardar_musica", { p_tipo: eleccion.tipo, p_valor: eleccion.valor });
-        if (error) throw error;
-        ruta = "";
-        dlgMusica.close();
-        await cargarMusica();
-        if (mus.tipo === "youtube") abrirYoutube();
-        if (mus.tipo === "spotify") abrirSpotify();
-      } catch (err) {
-        if (ruta) await db.storage.from(BUCKET).remove([ruta]).catch(() => {});
-        musMsg(err && err.code === "PGRST202" ? "Falta ejecutar musica.sql en el SQL Editor de Supabase."
-          : "No pudimos guardar la música. " + ((err && err.message) || ""));
-      } finally {
-        $("musGuardar").disabled = false;
-        $("musGuardar").textContent = "Guardar música";
-      }
-    });
-
     function recargarTodo() { urls.clear(); cargarDatos(); }
 
     $("btnVinculo").addEventListener("click", async () => {
@@ -2458,6 +2208,165 @@
       }
     });
 
+    // ---------- Notitas y notificaciones ----------
+    // Se guardan en "elementos" con tipo "notita": así las ve tu pareja con los mismos permisos
+    // que el resto de recuerdos. Requiere ejecutar notitas.sql una vez en Supabase.
+    const btnCampana = $("btnCampana"), panelNotis = $("panelNotis"), toasts = $("toasts");
+    const formNotita = $("formNotita"), notitaTexto = $("notitaTexto"), notitaMensaje = $("notitaMensaje");
+    let notitas = [];              // solo las que te mandó tu pareja
+    let canal = null;              // escucha en tiempo real
+    let vinculoActivo = "";        // fecha del vínculo que se está escuchando
+    const avisadas = new Set();    // notitas que ya salieron como tarjetita
+
+    // Hasta cuándo ya viste tus notificaciones (se recuerda en este dispositivo)
+    let vistoHasta = 0;
+    const claveVisto = () => "notitas-visto-" + usuarioId;
+    function leerVisto() { try { return Number(localStorage.getItem(claveVisto())) || 0; } catch (e) { return vistoHasta; } }
+    function marcarVisto() {
+      if (notitas.length) vistoHasta = Math.max(vistoHasta, ...notitas.map(n => Date.parse(n.creado)));
+      try { localStorage.setItem(claveVisto(), String(vistoHasta)); } catch (e) {}
+      pintarContador();
+    }
+    const esNueva = (n) => Date.parse(n.creado) > vistoHasta;
+    const panelAbierto = () => !panelNotis.classList.contains("oculto");
+    const remitente = () => vin.pareja || "Tu pareja";
+
+    function cuando(iso) {
+      return new Date(iso).toLocaleString("es", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    }
+
+    function pintarContador() {
+      const n = notitas.filter(esNueva).length;
+      $("contador").textContent = n > 9 ? "9+" : n;
+      $("contador").classList.toggle("oculto", !n);
+      btnCampana.setAttribute("aria-label", n ? "Notificaciones, " + n + " sin leer" : "Notificaciones");
+    }
+
+    function pintarNotis() {
+      $("listaNotis").replaceChildren(...notitas.map(n => {
+        const li = el("li", "noti" + (esNueva(n) ? " nueva" : ""));
+        li.append(el("small", "", remitente() + " · " + cuando(n.creado)), el("p", "", n.texto));
+        return li;
+      }));
+      $("sinNotis").classList.toggle("oculto", notitas.length > 0);
+    }
+
+    function mostrarToast(n) {
+      const t = el("div", "toast");
+      t.append(el("small", "", "💌 " + remitente() + " te mandó una notita"), el("p", "", n.texto));
+      toasts.append(t);
+      // vuelve a ponerlas por encima de cualquier ventana abierta
+      if (toasts.showPopover) { if (toasts.matches(":popover-open")) toasts.hidePopover(); toasts.showPopover(); }
+      setTimeout(() => {
+        t.classList.add("sale");
+        setTimeout(() => {
+          t.remove();
+          if (!toasts.childElementCount && toasts.hidePopover && toasts.matches(":popover-open")) toasts.hidePopover();
+        }, 350);
+      }, 3000);
+    }
+
+    // Saca tarjetitas de lo que aún no se ha avisado (solo si estás mirando la página)
+    function avisarNuevas() {
+      if (document.visibilityState !== "visible") return;
+      const nuevas = notitas.filter(n => esNueva(n) && !avisadas.has(n.id));
+      if (!nuevas.length) return;
+      nuevas.forEach(n => avisadas.add(n.id));
+      nuevas.slice(0, 3).reverse().forEach(mostrarToast);
+      btnCampana.classList.remove("suena"); void btnCampana.offsetWidth; btnCampana.classList.add("suena");
+    }
+
+    function refrescarNotis() {
+      avisarNuevas();
+      pintarNotis();
+      if (panelAbierto() && document.visibilityState === "visible") marcarVisto(); else pintarContador();
+    }
+
+    async function cargarNotitas() {
+      if (!vin.vinculado) return;
+      const vinculo = vinculoActivo;
+      const { data, error } = await db.from("elementos").select("id, texto, creado, user_id")
+        .eq("tipo", "notita").neq("user_id", usuarioId)
+        .gte("creado", vin.desde)
+        .order("creado", { ascending: false }).limit(100);
+      if (error || vinculo !== vinculoActivo || !vin.vinculado) return;
+      notitas = data || [];
+      refrescarNotis();
+    }
+
+    function abrirPanel(abrir) {
+      panelNotis.classList.toggle("oculto", !abrir);
+      btnCampana.setAttribute("aria-expanded", String(abrir));
+      if (abrir) { pintarNotis(); marcarVisto(); cargarNotitas(); }
+      else { mostrarForm(false); notitaMensaje.textContent = ""; pintarNotis(); }
+    }
+
+    function mostrarForm(ver) {
+      formNotita.classList.toggle("oculto", !ver);
+      $("btnEscribirNotita").classList.toggle("oculto", ver);
+      if (ver) { notitaMensaje.textContent = ""; notitaTexto.focus(); }
+    }
+
+    // La campanita solo existe mientras estás conectado con alguien
+    function actualizarCampana() {
+      const activo = vin.vinculado ? vin.desde : "";
+      btnCampana.classList.toggle("oculto", !activo);
+      $("app").classList.toggle("con-campana", !!activo);
+      if (activo === vinculoActivo) return;
+      vinculoActivo = activo;
+      notitas = [];
+      avisadas.clear();
+      if (canal) { db.removeChannel(canal); canal = null; }
+      if (!activo) { abrirPanel(false); toasts.replaceChildren(); return; }
+      vistoHasta = leerVisto();
+      canal = db.channel("notitas-" + usuarioId)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "elementos", filter: "tipo=eq.notita" },
+          () => cargarNotitas())
+        .subscribe();
+      cargarNotitas();
+    }
+
+    btnCampana.addEventListener("click", () => abrirPanel(!panelAbierto()));
+    $("notisCerrar").addEventListener("click", () => abrirPanel(false));
+    $("btnEscribirNotita").addEventListener("click", () => mostrarForm(true));
+    $("notitaCancelar").addEventListener("click", () => mostrarForm(false));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && panelAbierto()) abrirPanel(false); });
+    document.addEventListener("pointerdown", (e) => {
+      if (panelAbierto() && !panelNotis.contains(e.target) && !btnCampana.contains(e.target) && !toasts.contains(e.target)) abrirPanel(false);
+    });
+
+    formNotita.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const texto = notitaTexto.value.trim();
+      notitaMensaje.className = "msg-notita fallo";
+      if (!texto) { notitaMensaje.textContent = "Escribe tu notita."; return; }
+      notitaMensaje.textContent = "";
+      $("notitaEnviar").disabled = true;
+      try {
+        const { error } = await db.from("elementos").insert({ tipo: "notita", nombre: "Notita", fecha: hoyISO(), texto });
+        if (error) throw error;
+        notitaTexto.value = "";
+        mostrarForm(false);
+        notitaMensaje.className = "msg-notita ok";
+        notitaMensaje.textContent = "¡Notita enviada! 💗";
+        setTimeout(() => { if (notitaMensaje.classList.contains("ok")) notitaMensaje.textContent = ""; }, 3000);
+      } catch (err) {
+        notitaMensaje.textContent = (err && err.code === "23514")
+          ? "Falta ejecutar notitas.sql en el SQL Editor de Supabase."
+          : traducirErrorDB(err);
+      } finally {
+        $("notitaEnviar").disabled = false;
+      }
+    });
+
+    // Respaldo por si el tiempo real no está activo: revisa cada 15 s (y el vínculo cada minuto)
+    let vuelta = 0;
+    setInterval(() => {
+      if (!sesionUser || document.visibilityState !== "visible") return;
+      if (++vuelta % 4 === 0) cargarVinculo();
+      cargarNotitas();
+    }, 15000);
+
     // Sin sesión no se puede estar aquí: se vuelve al login
     (async () => {
       const sesion = db ? (await db.auth.getSession()).data.session : null;
@@ -2473,7 +2382,7 @@
       await cargarVinculo();      // si aún no se ejecutó vinculos.sql, simplemente se ignora
       cargarDatos();
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") cargarVinculo();
+        if (document.visibilityState === "visible") { cargarVinculo(); cargarNotitas(); }
       });
     })();
   </script>
